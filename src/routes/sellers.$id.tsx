@@ -3,10 +3,11 @@ import { Clock, MapPin, MessageCircle, ShieldCheck, IndianRupee } from "lucide-r
 import { SiteHeader } from "@/components/site/SiteHeader";
 import { SiteFooter } from "@/components/site/SiteFooter";
 import { AvailableDot, LevelBadge, Rating, VerifiedBadge } from "@/components/site/Badges";
-import { findSeller } from "@/lib/gigs-data";
+import { findSeller, fetchSellers } from "@/lib/gigs-data";
 
 export const Route = createFileRoute("/sellers/$id")({
-  loader: ({ params }) => {
+  loader: async ({ params }) => {
+    await fetchSellers(); // populates cache so findSeller works
     const seller = findSeller(params.id);
     if (!seller) throw notFound();
     return { seller };

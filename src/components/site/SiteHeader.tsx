@@ -1,7 +1,7 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Menu, MessageCircle, LayoutDashboard, LogOut, User } from "lucide-react";
 import { useEffect, useState } from "react";
-import { clearSession, getSession, type Session } from "@/lib/session";
+import { signOut, getSession, onAuthChange, type Session } from "@/lib/session";
 
 export function SiteHeader() {
   const [session, setSessionState] = useState<Session | null>(null);
@@ -9,14 +9,10 @@ export function SiteHeader() {
   const navigate = useNavigate();
 
   useEffect(() => {
-    const sync = () => setSessionState(getSession());
-    sync();
-    window.addEventListener("giggsdone:session", sync);
-    window.addEventListener("storage", sync);
-    return () => {
-      window.removeEventListener("giggsdone:session", sync);
-      window.removeEventListener("storage", sync);
-    };
+    let active = true;
+    getSession().then((s) => { if (active) setSessionState(s); });
+    const off = onAuthChange((s) => { if (active) setSessionState(s); });
+    return () => { active = false; off(); };
   }, []);
 
   return (
@@ -48,7 +44,7 @@ export function SiteHeader() {
                 <LayoutDashboard className="h-4 w-4" /> Dashboard
               </Link>
               <button
-                onClick={() => { clearSession(); navigate({ to: "/" }); }}
+                onClick={() => { signOut(); navigate({ to: "/" }); }}
                 className="hidden sm:inline-flex h-9 w-9 items-center justify-center rounded-full hover:bg-muted"
                 aria-label="Sign out"
               >
@@ -82,7 +78,7 @@ export function SiteHeader() {
             <>
               <Link to="/dashboard" onClick={() => setOpen(false)}>Dashboard</Link>
               <Link to="/messages" onClick={() => setOpen(false)}>Messages</Link>
-              <button onClick={() => { clearSession(); setOpen(false); navigate({ to: "/" }); }} className="text-left text-destructive">Sign out</button>
+              <button onClick={() => { signOut(); setOpen(false); navigate({ to: "/" }); }} className="text-left text-destructive">Sign out</button>
             </>
           ) : (
             <Link to="/auth" onClick={() => setOpen(false)}>Sign in / Join</Link>

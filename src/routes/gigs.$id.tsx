@@ -4,10 +4,11 @@ import { IndianRupee, ShieldCheck, MessageCircle, Info } from "lucide-react";
 import { SiteHeader } from "@/components/site/SiteHeader";
 import { SiteFooter } from "@/components/site/SiteFooter";
 import { LevelBadge, Rating, VerifiedBadge } from "@/components/site/Badges";
-import { findGig, findSeller } from "@/lib/gigs-data";
+import { findGig, findSeller, fetchSellers } from "@/lib/gigs-data";
 
 export const Route = createFileRoute("/gigs/$id")({
-  loader: ({ params }) => {
+  loader: async ({ params }) => {
+    await fetchSellers(); // populates cache so findGig/findSeller work
     const gig = findGig(params.id);
     if (!gig) throw notFound();
     const seller = findSeller(gig.sellerId)!;

@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useState, useEffect } from "react";
 import {
   Search, Wrench, Palette, Code2, Megaphone, PenLine, Clapperboard,
   Music2, Sparkles, Briefcase, GraduationCap, ShoppingBag, HeartHandshake,
@@ -7,7 +8,7 @@ import {
 import { SiteHeader } from "@/components/site/SiteHeader";
 import { SiteFooter } from "@/components/site/SiteFooter";
 import { SellerCard } from "@/components/site/SellerCard";
-import { categories, sellers, jobs } from "@/lib/gigs-data";
+import { categories, fetchSellers, fetchJobs, type Seller, type Job } from "@/lib/gigs-data";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -29,8 +30,18 @@ const iconMap: Record<string, React.ComponentType<{ className?: string }>> = {
 const popularSearches = ["Plumber near me", "Logo designer", "Class 10 Maths tutor", "Reel editor", "Web developer", "Deep cleaning"];
 
 function Home() {
-  const availableNow = sellers.filter((s) => s.availableNow).slice(0, 4);
-  const freshJobs = jobs.slice(0, 3);
+  const [availableNow, setAvailableNow] = useState<Seller[]>([]);
+  const [freshJobs, setFreshJobs] = useState<Job[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    Promise.all([fetchSellers(), fetchJobs()]).then(([s, j]) => {
+      if (!active) return;
+      setAvailableNow(s.filter((x) => x.availableNow).slice(0, 4));
+      setFreshJobs(j.slice(0, 3));
+    });
+    return () => { active = false; };
+  }, []);
 
   return (
     <div className="min-h-screen bg-background">

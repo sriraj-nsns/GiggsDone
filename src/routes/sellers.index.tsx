@@ -1,11 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { MapPin, SlidersHorizontal, Sparkles } from "lucide-react";
 import { SiteHeader } from "@/components/site/SiteHeader";
 import { SiteFooter } from "@/components/site/SiteFooter";
 import { SellerCard } from "@/components/site/SellerCard";
-import { categories, sellers } from "@/lib/gigs-data";
+import { categories, fetchSellers, type Seller } from "@/lib/gigs-data";
 
 const searchSchema = z.object({
   cat: z.string().optional(),
@@ -25,6 +25,14 @@ function Browse() {
   const [cat, setCat] = useState(search.cat ?? "");
   const [proOnly, setProOnly] = useState(!!search.pro);
   const [availableNow, setAvailableNow] = useState(false);
+  const [sellers, setSellers] = useState<Seller[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    fetchSellers().then((s) => { if (active) { setSellers(s); setLoading(false); } });
+    return () => { active = false; };
+  }, []);
 
   const filtered = sellers.filter((s) => {
     if (proOnly && s.level !== "GiggsDonePro") return false;
@@ -62,13 +70,13 @@ function Browse() {
         </div>
 
         <div className="mt-4 text-sm text-muted-foreground flex items-center gap-2">
-          <SlidersHorizontal className="h-4 w-4" /> {filtered.length} seller{filtered.length===1?"":"s"} shown
+          <SlidersHorizontal className="h-4 w-4" /> {loading ? "Loading…" : `${filtered.length} seller${filtered.length === 1 ? "" : "s"} shown`}
         </div>
 
         <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {filtered.map((s) => <SellerCard key={s.id} seller={s} />)}
+          {!loading && filtered.map((s) => <SellerCard key={s.id} seller={s} />)}
         </div>
-        {filtered.length === 0 && (
+        {!loading && filtered.length === 0 && (
           <div className="mt-10 rounded-2xl border border-dashed border-border p-10 text-center text-muted-foreground">
             No sellers match. Try clearing filters — or post the job and let sellers come to you.
           </div>

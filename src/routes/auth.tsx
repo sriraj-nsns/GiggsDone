@@ -3,7 +3,7 @@ import { useState } from "react";
 import { z } from "zod";
 import { SiteHeader } from "@/components/site/SiteHeader";
 import { SiteFooter } from "@/components/site/SiteFooter";
-import { setSession } from "@/lib/session";
+import { signUp, signIn } from "@/lib/session";
 
 const searchSchema = z.object({
   mode: z.enum(["signin", "signup"]).optional(),
@@ -22,20 +22,36 @@ function AuthPage() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   const navigate = useNavigate();
 
-  const submit = (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const cleanName = name.trim() || email.split("@")[0] || "You";
-    setSession({
-      name: cleanName,
-      email: email.trim() || "you@example.com",
-      role: search.role ?? "hirer",
-      altRoleEnabled: false,
-      city: "Bengaluru",
-      workType: "physical",
-    });
-    navigate({ to: "/onboarding" });
+    setError(null);
+    setBusy(true);
+    try {
+      if (mode === "signup") {
+        const { error } = await signUp({
+          name: name.trim() || email.split("@")[0] || "You",
+          email: email.trim(),
+          password,
+          role: search.role ?? "hirer",
+          city: "Bengaluru",
+          workType: "physical",
+        });
+        if (error) throw error;
+        navigate({ to: "/onboarding" });
+      } else {
+        const { error } = await signIn(email.trim(), password);
+        if (error) throw error;
+        navigate({ to: "/dashboard" });
+      }
+    } catch (err: any) {
+      setError(err?.message ?? "Something went wrong. Try again.");
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -73,8 +89,8 @@ function AuthPage() {
               placeholder="Password"
               className="w-full rounded-xl border border-input bg-background px-4 py-3 text-sm outline-none focus:border-primary"
             />
-            <button className="w-full rounded-xl bg-primary py-3 font-semibold text-primary-foreground shadow-warm hover:opacity-90">
-              {mode === "signup" ? "Continue" : "Sign in"}
+            <button disabled={busy} className="w-full rounded-xl bg-primary py-3 font-semibold text-primary-foreground shadow-warm hover:opacity-90 disabled:opacity-60">
+              {busy ? "Please wait…" : mode === "signup" ? "Continue" : "Sign in"}
             </button>
           </form>
           <div className="mt-4 text-center text-sm text-muted-foreground">
@@ -88,8 +104,13 @@ function AuthPage() {
               </>
             )}
           </div>
+          {error && (
+            <p className="mt-4 rounded-xl bg-destructive/10 text-destructive text-sm px-4 py-3 text-center">
+              {error}
+            </p>
+          )}
           <p className="mt-6 text-[11px] text-muted-foreground text-center">
-            Demo only — no real credentials are stored or sent.
+            Real account — your email & password are stored securely via Supabase.
           </p>
         </div>
       </main>

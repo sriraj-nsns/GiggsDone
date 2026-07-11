@@ -1,9 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { IndianRupee, MapPin, Plus } from "lucide-react";
 import { SiteHeader } from "@/components/site/SiteHeader";
 import { SiteFooter } from "@/components/site/SiteFooter";
-import { categories, jobs } from "@/lib/gigs-data";
+import { categories, fetchJobs, type Job } from "@/lib/gigs-data";
 
 export const Route = createFileRoute("/jobs/")({
   head: () => ({ meta: [{ title: "Job board — GiggsDone" }, { name: "description", content: "Browse open jobs posted by hirers across India. Apply directly." }] }),
@@ -13,6 +13,14 @@ export const Route = createFileRoute("/jobs/")({
 function JobBoard() {
   const [type, setType] = useState<"all" | "physical" | "digital">("all");
   const [cat, setCat] = useState("");
+  const [jobs, setJobs] = useState<Job[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    fetchJobs().then((j) => { if (active) { setJobs(j); setLoading(false); } });
+    return () => { active = false; };
+  }, []);
 
   const filtered = jobs.filter((j) => {
     if (type !== "all" && j.workType !== type) return false;
@@ -51,7 +59,11 @@ function JobBoard() {
         </div>
 
         <div className="mt-6 space-y-3">
-          {filtered.map((j) => (
+          {loading ? (
+            <div className="rounded-2xl border border-dashed border-border p-8 text-center text-muted-foreground">Loading jobs…</div>
+          ) : filtered.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-border p-8 text-center text-muted-foreground">No jobs match your filters yet.</div>
+          ) : filtered.map((j) => (
             <Link key={j.id} to="/jobs/$id" params={{ id: j.id }} className="block rounded-2xl border border-border bg-card p-5 hover:border-primary/50 hover:shadow-warm transition">
               <div className="flex flex-wrap items-center gap-2 text-xs">
                 <span className="rounded-full bg-secondary text-secondary-foreground px-2 py-0.5 font-semibold">
