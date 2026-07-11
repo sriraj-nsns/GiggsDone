@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import type {} from "@tanstack/react-start";
-import { categories, allGigs, sellers, jobs } from "@/lib/gigs-data";
+import { categories, fetchSellers, fetchJobs } from "@/lib/gigs-data";
 
 const BASE_URL = "";
 
@@ -8,6 +8,8 @@ export const Route = createFileRoute("/sitemap.xml")({
   server: {
     handlers: {
       GET: async () => {
+        const [sellers, jobs] = await Promise.all([fetchSellers(), fetchJobs()]);
+        const allGigs = sellers.flatMap((s) => s.gigs);
         const entries = [
           { path: "/", changefreq: "weekly", priority: "1.0" },
           ...categories.map((c) => ({ path: `/categories/${c.slug}`, changefreq: "weekly", priority: "0.8" })),
@@ -16,7 +18,11 @@ export const Route = createFileRoute("/sitemap.xml")({
           ...jobs.map((j) => ({ path: `/jobs/${j.id}`, changefreq: "daily", priority: "0.5" })),
         ];
         const urls = entries.map((e) =>
-          `  <url>\n    <loc>${BASE_URL}${e.path}</loc>\n    <changefreq>${e.changefreq}</changefreq>\n    <priority>${e.priority}</priority>\n  </url>`
+          `  <url>
+    <loc>${BASE_URL}${e.path}</loc>
+    <changefreq>${e.changefreq}</changefreq>
+    <priority>${e.priority}</priority>
+  </url>`
         );
         const xml = [
           `<?xml version="1.0" encoding="UTF-8"?>`,

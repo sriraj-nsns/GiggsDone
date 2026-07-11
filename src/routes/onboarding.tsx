@@ -20,11 +20,11 @@ function Onboarding() {
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    if (!getSession()) navigate({ to: "/auth" });
+    getSession().then((s) => { if (!s) navigate({ to: "/auth" }); });
   }, [navigate]);
 
-  const finish = () => {
-    updateSession({ role, workType, city });
+  const finish = async () => {
+    await updateSession({ role, workType, city });
     navigate({ to: role === "seller" ? "/dashboard" : "/sellers" });
   };
 
