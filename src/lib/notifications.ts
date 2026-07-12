@@ -31,7 +31,12 @@ export async function fetchNotifications(): Promise<AppNotification[]> {
     link: n.link,
     refId: n.ref_id,
     read: n.read,
-    createdAt: new Date(n.created_at).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }),
+    createdAt: new Date(n.created_at).toLocaleString([], {
+      month: "short",
+      day: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    }),
   }));
 }
 

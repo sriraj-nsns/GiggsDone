@@ -28,9 +28,16 @@ export function NotificationsBell() {
 
   useEffect(() => {
     let active = true;
-    getSession().then((s) => { if (active) setSession(s); });
-    const off = onAuthChange((s) => { if (active) setSession(s); });
-    return () => { active = false; off(); };
+    getSession().then((s) => {
+      if (active) setSession(s);
+    });
+    const off = onAuthChange((s) => {
+      if (active) setSession(s);
+    });
+    return () => {
+      active = false;
+      off();
+    };
   }, []);
 
   const load = async () => {
@@ -60,7 +67,9 @@ export function NotificationsBell() {
     const channel = supabaseChannel(session.userId, (n: AppNotification) => {
       setItems((prev) => [n, ...prev.filter((x) => x.id !== n.id)]);
     });
-    return () => { channel.unsubscribe(); };
+    return () => {
+      channel.unsubscribe();
+    };
   }, [session]);
 
   if (!session) return null;
@@ -93,7 +102,10 @@ export function NotificationsBell() {
             <span className="font-display font-bold">Notifications</span>
             {unread > 0 && (
               <button
-                onClick={async () => { await markAllNotificationsRead(); setItems((p) => p.map((x) => ({ ...x, read: true }))); }}
+                onClick={async () => {
+                  await markAllNotificationsRead();
+                  setItems((p) => p.map((x) => ({ ...x, read: true })));
+                }}
                 className="text-xs text-primary font-semibold hover:underline"
               >
                 Mark all read
@@ -104,7 +116,9 @@ export function NotificationsBell() {
             {loading ? (
               <div className="p-4 text-sm text-muted-foreground">Loading…</div>
             ) : items.length === 0 ? (
-              <div className="p-6 text-center text-sm text-muted-foreground">No notifications yet.</div>
+              <div className="p-6 text-center text-sm text-muted-foreground">
+                No notifications yet.
+              </div>
             ) : (
               items.map((n) => {
                 const Icon = ICONS[n.type] ?? Bell;
@@ -116,15 +130,21 @@ export function NotificationsBell() {
                     onClick={() => go(n)}
                     className={`flex gap-3 p-4 border-b border-border last:border-0 hover:bg-muted ${n.read ? "opacity-70" : ""}`}
                   >
-                    <span className={`mt-0.5 h-8 w-8 shrink-0 rounded-full grid place-items-center ${n.read ? "bg-secondary text-muted-foreground" : "bg-primary/10 text-primary"}`}>
+                    <span
+                      className={`mt-0.5 h-8 w-8 shrink-0 rounded-full grid place-items-center ${n.read ? "bg-secondary text-muted-foreground" : "bg-primary/10 text-primary"}`}
+                    >
                       <Icon className="h-4 w-4" />
                     </span>
                     <span className="min-w-0">
                       <span className="block font-semibold text-sm">{n.title}</span>
                       <span className="block text-xs text-muted-foreground">{n.body}</span>
-                      <span className="block text-[10px] text-muted-foreground mt-1">{n.createdAt}</span>
+                      <span className="block text-[10px] text-muted-foreground mt-1">
+                        {n.createdAt}
+                      </span>
                     </span>
-                    {!n.read && <span className="ml-auto h-2 w-2 shrink-0 rounded-full bg-primary mt-1" />}
+                    {!n.read && (
+                      <span className="ml-auto h-2 w-2 shrink-0 rounded-full bg-primary mt-1" />
+                    )}
                   </Link>
                 );
               })
@@ -140,19 +160,28 @@ export function NotificationsBell() {
 function supabaseChannel(userId: string, onInsert: (n: AppNotification) => void) {
   return supabase
     .channel("notifications:" + userId)
-    .on("postgres_changes", { event: "INSERT", schema: "public", table: "notifications", filter: `user_id=eq.${userId}` }, (payload) => {
-      const n = payload.new as any;
-      onInsert({
-        id: n.id,
-        userId: n.user_id,
-        type: n.type,
-        title: n.title,
-        body: n.body,
-        link: n.link,
-        refId: n.ref_id,
-        read: n.read,
-        createdAt: new Date(n.created_at).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }),
-      });
-    })
+    .on(
+      "postgres_changes",
+      { event: "INSERT", schema: "public", table: "notifications", filter: `user_id=eq.${userId}` },
+      (payload) => {
+        const n = payload.new as any;
+        onInsert({
+          id: n.id,
+          userId: n.user_id,
+          type: n.type,
+          title: n.title,
+          body: n.body,
+          link: n.link,
+          refId: n.ref_id,
+          read: n.read,
+          createdAt: new Date(n.created_at).toLocaleString([], {
+            month: "short",
+            day: "numeric",
+            hour: "2-digit",
+            minute: "2-digit",
+          }),
+        });
+      },
+    )
     .subscribe();
 }

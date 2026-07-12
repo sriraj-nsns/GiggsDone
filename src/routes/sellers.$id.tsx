@@ -14,7 +14,10 @@ export const Route = createFileRoute("/sellers/$id")({
   },
   head: ({ loaderData }) => ({
     meta: loaderData
-      ? [{ title: `${loaderData.seller.name} — GiggsDone` }, { name: "description", content: loaderData.seller.tagline }]
+      ? [
+          { title: `${loaderData.seller.name} — GiggsDone` },
+          { name: "description", content: loaderData.seller.tagline },
+        ]
       : [{ title: "Seller not found — GiggsDone" }, { name: "robots", content: "noindex" }],
   }),
   notFoundComponent: () => (
@@ -22,11 +25,15 @@ export const Route = createFileRoute("/sellers/$id")({
       <SiteHeader />
       <div className="mx-auto max-w-xl p-10 text-center">
         <h1 className="font-display text-2xl font-bold">Seller not found</h1>
-        <Link to="/sellers" className="mt-4 inline-block text-primary hover:underline">Back to browse</Link>
+        <Link to="/sellers" className="mt-4 inline-block text-primary hover:underline">
+          Back to browse
+        </Link>
       </div>
     </div>
   ),
-  errorComponent: ({ error }) => <div className="p-10 text-center text-destructive">{String(error)}</div>,
+  errorComponent: ({ error }) => (
+    <div className="p-10 text-center text-destructive">{String(error)}</div>
+  ),
   component: SellerPage,
 });
 
@@ -48,16 +55,27 @@ function SellerPage() {
                 {seller.verifiedId && <VerifiedBadge />}
                 {seller.availableNow && <AvailableDot />}
               </div>
-              <h1 className="font-display text-2xl md:text-3xl font-extrabold mt-2">{seller.name}</h1>
+              <h1 className="font-display text-2xl md:text-3xl font-extrabold mt-2">
+                {seller.name}
+              </h1>
               <p className="text-muted-foreground">{seller.tagline}</p>
               <div className="mt-2 flex flex-wrap items-center gap-4 text-sm text-muted-foreground">
-                <span className="inline-flex items-center gap-1"><MapPin className="h-3.5 w-3.5" /> {seller.city}{seller.distanceKm != null && ` · ${seller.distanceKm} km away`}</span>
-                <span className="inline-flex items-center gap-1"><Clock className="h-3.5 w-3.5" /> Responds {seller.responseTime}</span>
+                <span className="inline-flex items-center gap-1">
+                  <MapPin className="h-3.5 w-3.5" /> {seller.city}
+                  {seller.distanceKm != null && ` · ${seller.distanceKm} km away`}
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <Clock className="h-3.5 w-3.5" /> Responds {seller.responseTime}
+                </span>
                 <Rating rating={seller.rating} reviews={seller.reviews} />
               </div>
             </div>
             <div className="flex gap-2">
-              <Link to="/messages" search={{ to: seller.id, name: seller.name }} className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2 text-sm font-semibold hover:border-primary/40">
+              <Link
+                to="/messages"
+                search={{ to: seller.id, name: seller.name }}
+                className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2 text-sm font-semibold hover:border-primary/40"
+              >
                 <MessageCircle className="h-4 w-4" /> Message
               </Link>
             </div>
@@ -72,16 +90,27 @@ function SellerPage() {
             <h2 className="font-display text-xl font-bold mt-8">Gigs</h2>
             <div className="mt-3 space-y-6">
               {seller.gigs.map((gig: any) => (
-                <div key={gig.id} className="rounded-3xl border border-border bg-card overflow-hidden">
+                <div
+                  key={gig.id}
+                  className="rounded-3xl border border-border bg-card overflow-hidden"
+                >
                   <div className="h-32" style={{ background: gig.cover }} />
                   <div className="p-6">
                     <div className="font-display font-bold text-lg">{gig.title}</div>
                     <div className="grid md:grid-cols-3 gap-3 mt-4">
                       {gig.packages.map((p: any) => (
-                        <div key={p.tier} className="rounded-2xl border border-border bg-background p-4">
+                        <div
+                          key={p.tier}
+                          className="rounded-2xl border border-border bg-background p-4"
+                        >
                           <div className="text-xs font-bold uppercase text-primary">{p.tier}</div>
-                          <div className="font-display font-extrabold text-xl mt-1 flex items-center"><IndianRupee className="h-4 w-4" />{p.price.toLocaleString("en-IN")}</div>
-                          <div className="text-xs text-muted-foreground mt-1">Delivery in {p.deliveryDays}d</div>
+                          <div className="font-display font-extrabold text-xl mt-1 flex items-center">
+                            <IndianRupee className="h-4 w-4" />
+                            {p.price.toLocaleString("en-IN")}
+                          </div>
+                          <div className="text-xs text-muted-foreground mt-1">
+                            Delivery in {p.deliveryDays}d
+                          </div>
                           <div className="text-sm mt-2">{p.scope}</div>
                         </div>
                       ))}
@@ -91,15 +120,28 @@ function SellerPage() {
                         <span className="text-muted-foreground">Add-ons:</span>{" "}
                         {gig.addOns.map((a: any, i: number) => (
                           <span key={a.label} className="inline-flex items-center">
-                            {i>0 && <span className="mx-1 text-muted-foreground">·</span>}
-                            {a.label} <span className="ml-1 font-semibold">+₹{a.price.toLocaleString("en-IN")}</span>
+                            {i > 0 && <span className="mx-1 text-muted-foreground">·</span>}
+                            {a.label}{" "}
+                            <span className="ml-1 font-semibold">
+                              +₹{a.price.toLocaleString("en-IN")}
+                            </span>
                           </span>
                         ))}
                       </div>
                     )}
                     <div className="mt-5 flex flex-wrap gap-2">
-                      <Link to="/gigs/$id" params={{ id: gig.id }} className="inline-flex rounded-full bg-primary text-primary-foreground px-4 py-2 text-sm font-semibold shadow-warm">Continue to hire</Link>
-                      <Link to="/messages" search={{ to: seller.id, name: seller.name, gig: gig.id }} className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2 text-sm font-semibold">
+                      <Link
+                        to="/gigs/$id"
+                        params={{ id: gig.id }}
+                        className="inline-flex rounded-full bg-primary text-primary-foreground px-4 py-2 text-sm font-semibold shadow-warm"
+                      >
+                        Continue to hire
+                      </Link>
+                      <Link
+                        to="/messages"
+                        search={{ to: seller.id, name: seller.name, gig: gig.id }}
+                        className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2 text-sm font-semibold"
+                      >
                         <MessageCircle className="h-4 w-4" /> Chat first
                       </Link>
                     </div>
@@ -125,9 +167,15 @@ function SellerPage() {
               <div className="space-y-3">
                 {[
                   { name: "Neha S.", text: "Super punctual, fixed our kitchen sink in 20 mins." },
-                  { name: "Kiran V.", text: "Clear communication and fair pricing. Will hire again." },
+                  {
+                    name: "Kiran V.",
+                    text: "Clear communication and fair pricing. Will hire again.",
+                  },
                 ].map((r) => (
-                  <div key={r.name} className="border-t border-border pt-3 first:border-0 first:pt-0">
+                  <div
+                    key={r.name}
+                    className="border-t border-border pt-3 first:border-0 first:pt-0"
+                  >
                     <div className="font-semibold">{r.name}</div>
                     <div className="text-muted-foreground">{r.text}</div>
                   </div>

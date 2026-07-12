@@ -18,18 +18,90 @@ export type Category = {
 };
 
 export const categories: Category[] = [
-  { slug: "home-services", name: "Home & Physical Services", icon: "Wrench", blurb: "Plumbing, cleaning, repairs", kind: "physical" },
-  { slug: "graphics-design", name: "Graphics & Design", icon: "Palette", blurb: "Logos, brands, posters", kind: "digital" },
-  { slug: "programming-tech", name: "Programming & Tech", icon: "Code2", blurb: "Websites, apps, automation", kind: "digital" },
-  { slug: "digital-marketing", name: "Digital Marketing", icon: "Megaphone", blurb: "SEO, ads, social", kind: "digital" },
-  { slug: "writing-translation", name: "Writing & Translation", icon: "PenLine", blurb: "Content, copy, Hindi↔English", kind: "digital" },
-  { slug: "video-animation", name: "Video & Animation", icon: "Clapperboard", blurb: "Edits, motion, reels", kind: "digital" },
-  { slug: "music-audio", name: "Music & Audio", icon: "Music2", blurb: "Voiceover, mixing, jingles", kind: "digital" },
-  { slug: "education", name: "Tutoring & Education", icon: "GraduationCap", blurb: "Classes, coaching, homework help", kind: "either" },
-  { slug: "errands", name: "Errands & Personal Tasks", icon: "ShoppingBag", blurb: "Deliveries, queue, shopping", kind: "physical" },
-  { slug: "companionship", name: "Companionship & Social", icon: "HeartHandshake", blurb: "Friend for a day, plus-one, chat", kind: "physical" },
-  { slug: "business", name: "Business & Consulting", icon: "Briefcase", blurb: "Strategy, GST, legal, HR", kind: "either" },
-  { slug: "other", name: "Other / Anything", icon: "Sparkles", blurb: "Post any custom task", kind: "either" },
+  {
+    slug: "home-services",
+    name: "Home & Physical Services",
+    icon: "Wrench",
+    blurb: "Plumbing, cleaning, repairs",
+    kind: "physical",
+  },
+  {
+    slug: "graphics-design",
+    name: "Graphics & Design",
+    icon: "Palette",
+    blurb: "Logos, brands, posters",
+    kind: "digital",
+  },
+  {
+    slug: "programming-tech",
+    name: "Programming & Tech",
+    icon: "Code2",
+    blurb: "Websites, apps, automation",
+    kind: "digital",
+  },
+  {
+    slug: "digital-marketing",
+    name: "Digital Marketing",
+    icon: "Megaphone",
+    blurb: "SEO, ads, social",
+    kind: "digital",
+  },
+  {
+    slug: "writing-translation",
+    name: "Writing & Translation",
+    icon: "PenLine",
+    blurb: "Content, copy, Hindi↔English",
+    kind: "digital",
+  },
+  {
+    slug: "video-animation",
+    name: "Video & Animation",
+    icon: "Clapperboard",
+    blurb: "Edits, motion, reels",
+    kind: "digital",
+  },
+  {
+    slug: "music-audio",
+    name: "Music & Audio",
+    icon: "Music2",
+    blurb: "Voiceover, mixing, jingles",
+    kind: "digital",
+  },
+  {
+    slug: "education",
+    name: "Tutoring & Education",
+    icon: "GraduationCap",
+    blurb: "Classes, coaching, homework help",
+    kind: "either",
+  },
+  {
+    slug: "errands",
+    name: "Errands & Personal Tasks",
+    icon: "ShoppingBag",
+    blurb: "Deliveries, queue, shopping",
+    kind: "physical",
+  },
+  {
+    slug: "companionship",
+    name: "Companionship & Social",
+    icon: "HeartHandshake",
+    blurb: "Friend for a day, plus-one, chat",
+    kind: "physical",
+  },
+  {
+    slug: "business",
+    name: "Business & Consulting",
+    icon: "Briefcase",
+    blurb: "Strategy, GST, legal, HR",
+    kind: "either",
+  },
+  {
+    slug: "other",
+    name: "Other / Anything",
+    icon: "Sparkles",
+    blurb: "Post any custom task",
+    kind: "either",
+  },
 ];
 
 // ---------------------------------------------------------------------------
@@ -64,7 +136,12 @@ export type Gig = {
   category: string;
   workType: "physical" | "digital";
   cover: string;
-  packages: { tier: "Basic" | "Standard" | "Premium"; price: number; deliveryDays: number; scope: string }[];
+  packages: {
+    tier: "Basic" | "Standard" | "Premium";
+    price: number;
+    deliveryDays: number;
+    scope: string;
+  }[];
   addOns: { label: string; price: number }[];
   tags: string[];
 };
@@ -108,7 +185,12 @@ function sellerFromRow(r: any, gigs: Gig[]): Seller {
   return {
     id: r.id,
     name: r.name ?? "Seller",
-    initials: ((r.name as string) ?? "?").split(" ").map((n: string) => n[0]).join("").slice(0, 2).toUpperCase(),
+    initials: ((r.name as string) ?? "?")
+      .split(" ")
+      .map((n: string) => n[0])
+      .join("")
+      .slice(0, 2)
+      .toUpperCase(),
     tagline: r.tagline ?? "",
     bio: r.bio ?? "",
     city: r.city ?? "",
@@ -149,7 +231,9 @@ export async function fetchJobs(): Promise<Job[]> {
     posterId: j.poster_id ?? "",
     postedAt: timeAgo(j.created_at),
     applicants: (j.job_applicants ?? []).map((a: any) => ({
-      sellerId: a.seller_id, quote: a.quote, note: a.note ?? "",
+      sellerId: a.seller_id,
+      quote: a.quote,
+      note: a.note ?? "",
     })),
   }));
 }
@@ -161,7 +245,9 @@ let sellerCache: Seller[] = [];
 export async function fetchSellers(): Promise<Seller[]> {
   const { data: sellers } = await supabase
     .from("sellers")
-    .select("*, profiles(name, city, avatar_url), gigs(id, title, category, work_type, cover, tags, gig_packages(*), gig_addons(*))")
+    .select(
+      "*, profiles(name, city, avatar_url), gigs(id, title, category, work_type, cover, tags, gig_packages(*), gig_addons(*))",
+    )
     .order("rating", { ascending: false });
   if (!sellers) return [];
   const mapped = (sellers as any[]).map((r) => {
@@ -174,7 +260,10 @@ export async function fetchSellers(): Promise<Seller[]> {
       cover: g.cover ?? "linear-gradient(135deg,#fca77c,#f57c3e)",
       tags: g.tags ?? [],
       packages: (g.gig_packages ?? []).map((p: any) => ({
-        tier: p.tier, price: p.price, deliveryDays: p.delivery_days, scope: p.scope ?? "",
+        tier: p.tier,
+        price: p.price,
+        deliveryDays: p.delivery_days,
+        scope: p.scope ?? "",
       })),
       addOns: (g.gig_addons ?? []).map((a: any) => ({ label: a.label, price: a.price })),
     }));
@@ -215,8 +304,12 @@ export async function sellersByCategory(slug: string): Promise<Seller[]> {
 // Back-compat: synchronous wrappers used by some components.
 // They return empty arrays until data loads; callers should ideally use the async versions.
 export const allGigs: Gig[] = [];
-export function sellers(): Seller[] { return []; }
-export function jobs(): Job[] { return []; }
+export function sellers(): Seller[] {
+  return [];
+}
+export function jobs(): Job[] {
+  return [];
+}
 
 // ---------------------------------------------------------------------------
 // MUTATIONS
@@ -267,10 +360,9 @@ export async function applyToJob(jobId: string, quote: number, note: string) {
   const userId = session.session?.user.id;
   if (!userId) throw new Error("You must be signed in to apply.");
   await ensureSellerProfile();
-  return supabase.from("job_applicants").upsert(
-    { job_id: jobId, seller_id: userId, quote, note },
-    { onConflict: "job_id,seller_id" },
-  );
+  return supabase
+    .from("job_applicants")
+    .upsert({ job_id: jobId, seller_id: userId, quote, note }, { onConflict: "job_id,seller_id" });
 }
 
 export async function sendMessage(input: {
@@ -301,8 +393,13 @@ export async function awardJob(jobId: string, sellerId: string, amount: number) 
   const userId = session.session?.user.id;
   if (!userId) throw new Error("You must be signed in.");
   // Make sure the seller being hired actually has a sellers row.
-  const { data: exists } = await supabase.from("sellers").select("id").eq("id", sellerId).maybeSingle();
-  if (!exists) throw new Error("That applicant isn't set up as a seller yet. Ask them to finish onboarding.");
+  const { data: exists } = await supabase
+    .from("sellers")
+    .select("id")
+    .eq("id", sellerId)
+    .maybeSingle();
+  if (!exists)
+    throw new Error("That applicant isn't set up as a seller yet. Ask them to finish onboarding.");
   return supabase.from("orders").insert({
     job_id: jobId,
     gig_id: null,
@@ -358,12 +455,22 @@ export async function fetchOrdersWithContext(): Promise<OrderWithContext[]> {
   const jobIds = (rows as any[]).filter((r) => r.job_id).map((r) => r.job_id);
 
   const [sellers, buyers, gigs, jobs] = await Promise.all([
-    sellerIds.length ? supabase.from("sellers").select("id, profiles(name)").in("id", sellerIds) : Promise.resolve({ data: [] as any[] }),
-    buyerIds.length ? supabase.from("profiles").select("id, name").in("id", buyerIds) : Promise.resolve({ data: [] as any[] }),
-    gigIds.length ? supabase.from("gigs").select("id, title").in("id", gigIds) : Promise.resolve({ data: [] as any[] }),
-    jobIds.length ? supabase.from("jobs").select("id, title").in("id", jobIds) : Promise.resolve({ data: [] as any[] }),
+    sellerIds.length
+      ? supabase.from("sellers").select("id, profiles(name)").in("id", sellerIds)
+      : Promise.resolve({ data: [] as any[] }),
+    buyerIds.length
+      ? supabase.from("profiles").select("id, name").in("id", buyerIds)
+      : Promise.resolve({ data: [] as any[] }),
+    gigIds.length
+      ? supabase.from("gigs").select("id, title").in("id", gigIds)
+      : Promise.resolve({ data: [] as any[] }),
+    jobIds.length
+      ? supabase.from("jobs").select("id, title").in("id", jobIds)
+      : Promise.resolve({ data: [] as any[] }),
   ]);
-  const sellerName = new Map((sellers.data as any[]).map((s) => [s.id, s.profiles?.name ?? "Seller"]));
+  const sellerName = new Map(
+    (sellers.data as any[]).map((s) => [s.id, s.profiles?.name ?? "Seller"]),
+  );
   const buyerName = new Map((buyers.data as any[]).map((b) => [b.id, b.name]));
   const gigTitle = new Map((gigs.data as any[]).map((g) => [g.id, g.title]));
   const jobTitle = new Map((jobs.data as any[]).map((j) => [j.id, j.title]));
@@ -371,7 +478,9 @@ export async function fetchOrdersWithContext(): Promise<OrderWithContext[]> {
   return (rows as any[]).map((r) => {
     const isBuyer = r.buyer_id === userId;
     const title = (r.gig_id ? gigTitle.get(r.gig_id) : jobTitle.get(r.job_id)) ?? "Order";
-    const otherName = isBuyer ? (sellerName.get(r.seller_id) ?? "Seller") : (buyerName.get(r.buyer_id) ?? "Buyer");
+    const otherName = isBuyer
+      ? (sellerName.get(r.seller_id) ?? "Seller")
+      : (buyerName.get(r.buyer_id) ?? "Buyer");
     return {
       id: r.id,
       jobId: r.job_id,
@@ -387,7 +496,6 @@ export async function fetchOrdersWithContext(): Promise<OrderWithContext[]> {
     };
   });
 }
-
 
 // ---------------------------------------------------------------------------
 // util
