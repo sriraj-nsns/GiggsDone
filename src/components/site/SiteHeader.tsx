@@ -45,6 +45,9 @@ export function SiteHeader() {
           <Link to="/jobs/new" className="hover:text-foreground">
             Post a job
           </Link>
+          <Link to="/gigs/new" className="hover:text-foreground font-semibold text-foreground">
+            Sell a service
+          </Link>
           <a href="/#how" className="hover:text-foreground">
             How it works
           </a>
@@ -123,10 +126,16 @@ export function SiteHeader() {
           <Link to="/jobs/new" onClick={() => setOpen(false)}>
             Post a job
           </Link>
+          <Link to="/gigs/new" onClick={() => setOpen(false)}>
+            Sell a service
+          </Link>
           {session ? (
             <>
               <Link to="/dashboard" onClick={() => setOpen(false)}>
                 Dashboard
+              </Link>
+              <Link to="/profile/edit" onClick={() => setOpen(false)}>
+                Edit seller profile
               </Link>
               <Link to="/messages" onClick={() => setOpen(false)}>
                 Messages

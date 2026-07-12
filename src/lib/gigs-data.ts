@@ -498,6 +498,184 @@ export async function fetchOrdersWithContext(): Promise<OrderWithContext[]> {
 }
 
 // ---------------------------------------------------------------------------
+// SELLER PROFILE EDITING
+// ---------------------------------------------------------------------------
+export type SellerEditable = {
+  tagline: string;
+  bio: string;
+  responseTime: string;
+  availableNow: boolean;
+  categories: string[];
+  workType: "physical" | "digital";
+  cover: string;
+};
+
+export async function fetchMySeller(): Promise<(SellerEditable & { id: string }) | null> {
+  const { data: session } = await supabase.auth.getSession();
+  const userId = session.session?.user.id;
+  if (!userId) return null;
+  await ensureSellerProfile();
+  const { data } = await supabase.from("sellers").select("*").eq("id", userId).maybeSingle();
+  if (!data) return null;
+  const r = data as any;
+  return {
+    id: r.id,
+    tagline: r.tagline ?? "",
+    bio: r.bio ?? "",
+    responseTime: r.response_time ?? "",
+    availableNow: !!r.available_now,
+    categories: r.categories ?? [],
+    workType: (r.work_type ?? "physical") as "physical" | "digital",
+    cover: r.cover ?? "",
+  };
+}
+
+export async function updateSellerProfile(patch: Partial<SellerEditable>) {
+  const { data: session } = await supabase.auth.getSession();
+  const userId = session.session?.user.id;
+  if (!userId) throw new Error("You must be signed in.");
+  await ensureSellerProfile();
+  const row: Record<string, unknown> = {};
+  if (patch.tagline !== undefined) row.tagline = patch.tagline;
+  if (patch.bio !== undefined) row.bio = patch.bio;
+  if (patch.responseTime !== undefined) row.response_time = patch.responseTime;
+  if (patch.availableNow !== undefined) row.available_now = patch.availableNow;
+  if (patch.categories !== undefined) row.categories = patch.categories;
+  if (patch.workType !== undefined) row.work_type = patch.workType;
+  if (patch.cover !== undefined) row.cover = patch.cover;
+  return supabase.from("sellers").update(row).eq("id", userId);
+}
+
+// ---------------------------------------------------------------------------
+// GIG CREATION (seller-side)
+// ---------------------------------------------------------------------------
+export type NewGigPackage = {
+  tier: "Basic" | "Standard" | "Premium";
+  price: number;
+  deliveryDays: number;
+  scope: string;
+};
+export type NewGigAddOn = { label: string; price: number };
+
+export async function createGig(input: {
+  title: string;
+  category: string;
+  workType: "physical" | "digital";
+  cover?: string;
+  tags: string[];
+  packages: NewGigPackage[];
+  addOns: NewGigAddOn[];
+}) {
+  const { data: session } = await supabase.auth.getSession();
+  const userId = session.session?.user.id;
+  if (!userId) throw new Error("You must be signed in to create a gig.");
+  await ensureSellerProfile();
+  const { data: gig, error } = await supabase
+    .from("gigs")
+    .insert({
+      seller_id: userId,
+      title: input.title,
+      category: input.category,
+      work_type: input.workType,
+      cover: input.cover || null,
+      tags: input.tags,
+    })
+    .select("id")
+    .single();
+  if (error) throw error;
+  const gigId = (gig as any).id;
+  if (input.packages.length) {
+    const { error: pErr } = await supabase.from("gig_packages").insert(
+      input.packages.map((p) => ({
+        gig_id: gigId,
+        tier: p.tier,
+        price: p.price,
+        delivery_days: p.deliveryDays,
+        scope: p.scope,
+      })),
+    );
+    if (pErr) throw pErr;
+  }
+  const addons = input.addOns.filter((a) => a.label.trim());
+  if (addons.length) {
+    const { error: aErr } = await supabase
+      .from("gig_addons")
+      .insert(addons.map((a) => ({ gig_id: gigId, label: a.label, price: a.price })));
+    if (aErr) throw aErr;
+  }
+  return gigId as string;
+}
+
+// ---------------------------------------------------------------------------
+// REVIEWS
+// ---------------------------------------------------------------------------
+export type Review = {
+  id: string;
+  rating: number;
+  body: string;
+  buyerName: string;
+  createdAt: string;
+};
+
+export async function fetchReviews(sellerId: string): Promise<Review[]> {
+  const { data } = await supabase
+    .from("reviews")
+    .select("id, rating, body, created_at, profiles!reviews_buyer_id_fkey(name)")
+    .eq("seller_id", sellerId)
+    .order("created_at", { ascending: false });
+  if (!data) return [];
+  return (data as any[]).map((r) => ({
+    id: r.id,
+    rating: r.rating,
+    body: r.body ?? "",
+    buyerName: r.profiles?.name ?? "Buyer",
+    createdAt: timeAgo(r.created_at),
+  }));
+}
+
+export async function leaveReview(orderId: string, sellerId: string, rating: number, body: string) {
+  const { data: session } = await supabase.auth.getSession();
+  const userId = session.session?.user.id;
+  if (!userId) throw new Error("You must be signed in.");
+  return supabase
+    .from("reviews")
+    .upsert(
+      { order_id: orderId, seller_id: sellerId, buyer_id: userId, rating, body },
+      { onConflict: "order_id" },
+    );
+}
+
+// Order ids the current user (as buyer) has already reviewed.
+export async function fetchMyReviewedOrderIds(): Promise<Set<string>> {
+  const { data: session } = await supabase.auth.getSession();
+  const userId = session.session?.user.id;
+  if (!userId) return new Set();
+  const { data } = await supabase.from("reviews").select("order_id").eq("buyer_id", userId);
+  return new Set((data as any[] | null)?.map((r) => r.order_id) ?? []);
+}
+
+// ---------------------------------------------------------------------------
+// SAVED GIGS (wishlist)
+// ---------------------------------------------------------------------------
+export async function fetchSavedGigIds(): Promise<Set<string>> {
+  const { data: session } = await supabase.auth.getSession();
+  const userId = session.session?.user.id;
+  if (!userId) return new Set();
+  const { data } = await supabase.from("saved_gigs").select("gig_id").eq("user_id", userId);
+  return new Set((data as any[] | null)?.map((r) => r.gig_id) ?? []);
+}
+
+export async function toggleSavedGig(gigId: string, save: boolean) {
+  const { data: session } = await supabase.auth.getSession();
+  const userId = session.session?.user.id;
+  if (!userId) throw new Error("Sign in to save gigs.");
+  if (save) {
+    return supabase.from("saved_gigs").upsert({ user_id: userId, gig_id: gigId });
+  }
+  return supabase.from("saved_gigs").delete().eq("user_id", userId).eq("gig_id", gigId);
+}
+
+// ---------------------------------------------------------------------------
 // util
 // ---------------------------------------------------------------------------
 function timeAgo(iso: string): string {

@@ -1,16 +1,17 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
-import { Clock, MapPin, MessageCircle, ShieldCheck, IndianRupee } from "lucide-react";
+import { Clock, MapPin, MessageCircle, ShieldCheck, IndianRupee, Star } from "lucide-react";
 import { SiteHeader } from "@/components/site/SiteHeader";
 import { SiteFooter } from "@/components/site/SiteFooter";
 import { AvailableDot, LevelBadge, Rating, VerifiedBadge } from "@/components/site/Badges";
-import { findSeller, fetchSellers } from "@/lib/gigs-data";
+import { findSeller, fetchSellers, fetchReviews, type Review } from "@/lib/gigs-data";
 
 export const Route = createFileRoute("/sellers/$id")({
   loader: async ({ params }) => {
     await fetchSellers(); // populates cache so findSeller works
     const seller = findSeller(params.id);
     if (!seller) throw notFound();
-    return { seller };
+    const reviews = await fetchReviews(params.id);
+    return { seller, reviews };
   },
   head: ({ loaderData }) => ({
     meta: loaderData
@@ -38,7 +39,7 @@ export const Route = createFileRoute("/sellers/$id")({
 });
 
 function SellerPage() {
-  const { seller } = Route.useLoaderData();
+  const { seller, reviews } = Route.useLoaderData();
   return (
     <div className="min-h-screen bg-background">
       <SiteHeader />
@@ -163,24 +164,43 @@ function SellerPage() {
               </ul>
             </div>
             <div className="rounded-2xl border border-border bg-card p-5 text-sm">
-              <div className="font-semibold mb-2">Reviews (mock)</div>
-              <div className="space-y-3">
-                {[
-                  { name: "Neha S.", text: "Super punctual, fixed our kitchen sink in 20 mins." },
-                  {
-                    name: "Kiran V.",
-                    text: "Clear communication and fair pricing. Will hire again.",
-                  },
-                ].map((r) => (
-                  <div
-                    key={r.name}
-                    className="border-t border-border pt-3 first:border-0 first:pt-0"
-                  >
-                    <div className="font-semibold">{r.name}</div>
-                    <div className="text-muted-foreground">{r.text}</div>
-                  </div>
-                ))}
+              <div className="font-semibold mb-3 flex items-center justify-between">
+                <span>Reviews ({reviews.length})</span>
+                {reviews.length > 0 && (
+                  <span className="inline-flex items-center gap-1 text-muted-foreground">
+                    <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
+                    {seller.rating.toFixed(1)}
+                  </span>
+                )}
               </div>
+              {reviews.length === 0 ? (
+                <p className="text-muted-foreground">
+                  No reviews yet. Be the first to hire and review.
+                </p>
+              ) : (
+                <div className="space-y-3">
+                  {reviews.map((r: Review) => (
+                    <div
+                      key={r.id}
+                      className="border-t border-border pt-3 first:border-0 first:pt-0"
+                    >
+                      <div className="flex items-center justify-between">
+                        <div className="font-semibold">{r.buyerName}</div>
+                        <div className="inline-flex items-center gap-0.5">
+                          {Array.from({ length: 5 }).map((_, i) => (
+                            <Star
+                              key={i}
+                              className={`h-3.5 w-3.5 ${i < r.rating ? "fill-amber-400 text-amber-400" : "text-muted-foreground/30"}`}
+                            />
+                          ))}
+                        </div>
+                      </div>
+                      {r.body && <div className="text-muted-foreground mt-1">{r.body}</div>}
+                      <div className="text-xs text-muted-foreground/70 mt-1">{r.createdAt}</div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </aside>
         </div>

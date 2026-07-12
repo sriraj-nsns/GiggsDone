@@ -27,6 +27,8 @@ import {
   fetchJobs,
   fetchOrdersWithContext,
   setOrderStatus,
+  leaveReview,
+  fetchMyReviewedOrderIds,
   type Job,
   type OrderWithContext,
   type OrderStatus,
@@ -44,14 +46,20 @@ function Dashboard() {
   const [session, setSession] = useState<Session | null>(null);
   const [myJobs, setMyJobs] = useState<Job[]>([]);
   const [myOrders, setMyOrders] = useState<OrderWithContext[]>([]);
+  const [reviewedIds, setReviewedIds] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
 
   const reload = async () => {
     const s = await getSession();
     if (!s) return;
-    const [jobs, orders] = await Promise.all([fetchJobs(), fetchOrdersWithContext()]);
+    const [jobs, orders, reviewed] = await Promise.all([
+      fetchJobs(),
+      fetchOrdersWithContext(),
+      fetchMyReviewedOrderIds(),
+    ]);
     setMyJobs(jobs.filter((j) => j.posterId === s.userId));
     setMyOrders(orders);
+    setReviewedIds(reviewed);
   };
 
   useEffect(() => {
@@ -130,7 +138,7 @@ function Dashboard() {
 
         <div className="mt-8">
           <h2 className="font-display font-bold text-lg">Your orders & escrow</h2>
-          <OrdersPanel orders={myOrders} onChanged={reload} />
+          <OrdersPanel orders={myOrders} reviewedIds={reviewedIds} onChanged={reload} />
         </div>
 
         {session.role === "seller" ? (
@@ -144,8 +152,17 @@ function Dashboard() {
   );
 }
 
-function OrdersPanel({ orders, onChanged }: { orders: OrderWithContext[]; onChanged: () => void }) {
+function OrdersPanel({
+  orders,
+  reviewedIds,
+  onChanged,
+}: {
+  orders: OrderWithContext[];
+  reviewedIds: Set<string>;
+  onChanged: () => void;
+}) {
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [reviewFor, setReviewFor] = useState<OrderWithContext | null>(null);
 
   const act = async (id: string, status: OrderStatus) => {
     setBusyId(id);
@@ -225,6 +242,19 @@ function OrdersPanel({ orders, onChanged }: { orders: OrderWithContext[]; onChan
                 Awaiting payment
               </span>
             )}
+            {o.role === "buyer" && o.status === "completed" && !reviewedIds.has(o.id) && (
+              <button
+                onClick={() => setReviewFor(o)}
+                className="rounded-full bg-amber-400 text-amber-950 px-4 py-2 text-sm font-semibold inline-flex items-center gap-1"
+              >
+                <Star className="h-4 w-4" /> Leave review
+              </button>
+            )}
+            {o.role === "buyer" && o.status === "completed" && reviewedIds.has(o.id) && (
+              <span className="rounded-full border border-border px-4 py-2 text-sm text-muted-foreground inline-flex items-center gap-1">
+                <Check className="h-4 w-4" /> Reviewed
+              </span>
+            )}
             {(o.status === "pending" || o.status === "funded") && (
               <button
                 disabled={busyId === o.id}
@@ -237,6 +267,106 @@ function OrdersPanel({ orders, onChanged }: { orders: OrderWithContext[]; onChan
           </div>
         </div>
       ))}
+      {reviewFor && (
+        <ReviewModal
+          order={reviewFor}
+          onClose={() => setReviewFor(null)}
+          onDone={() => {
+            setReviewFor(null);
+            onChanged();
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function ReviewModal({
+  order,
+  onClose,
+  onDone,
+}: {
+  order: OrderWithContext;
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const [rating, setRating] = useState(5);
+  const [hover, setHover] = useState(0);
+  const [body, setBody] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const submit = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const { error } = await leaveReview(order.id, order.sellerId, rating, body.trim());
+      if (error) throw error;
+      onDone();
+    } catch (e: any) {
+      setError(e?.message ?? "Could not submit review.");
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 grid place-items-center bg-black/50 p-4" onClick={onClose}>
+      <div
+        className="w-full max-w-md rounded-3xl bg-card border border-border p-6 shadow-soft"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <h3 className="font-display text-xl font-extrabold">Review {order.otherName}</h3>
+        <p className="text-sm text-muted-foreground mt-1">{order.title}</p>
+
+        <div className="mt-4 flex gap-1">
+          {Array.from({ length: 5 }).map((_, i) => {
+            const n = i + 1;
+            return (
+              <button
+                key={n}
+                type="button"
+                onMouseEnter={() => setHover(n)}
+                onMouseLeave={() => setHover(0)}
+                onClick={() => setRating(n)}
+              >
+                <Star
+                  className={`h-8 w-8 ${n <= (hover || rating) ? "fill-amber-400 text-amber-400" : "text-muted-foreground/30"}`}
+                />
+              </button>
+            );
+          })}
+        </div>
+
+        <textarea
+          rows={4}
+          value={body}
+          onChange={(e) => setBody(e.target.value)}
+          placeholder="How was your experience? (optional)"
+          className="mt-4 w-full rounded-xl border border-input bg-background px-4 py-3 text-sm outline-none focus:border-primary"
+        />
+
+        {error && (
+          <p className="mt-3 rounded-xl bg-destructive/10 text-destructive text-sm px-4 py-2">
+            {error}
+          </p>
+        )}
+
+        <div className="mt-4 flex gap-2 justify-end">
+          <button
+            onClick={onClose}
+            className="rounded-full border border-border px-4 py-2 text-sm font-semibold"
+          >
+            Cancel
+          </button>
+          <button
+            disabled={busy}
+            onClick={submit}
+            className="rounded-full bg-primary text-primary-foreground px-5 py-2 text-sm font-semibold disabled:opacity-60 inline-flex items-center gap-2"
+          >
+            {busy && <Loader2 className="h-4 w-4 animate-spin" />} Submit review
+          </button>
+        </div>
+      </div>
     </div>
   );
 }
@@ -279,6 +409,26 @@ function SellerDash() {
 
   return (
     <>
+      <div className="mt-6 flex flex-wrap gap-2">
+        <Link
+          to="/gigs/new"
+          className="inline-flex items-center gap-1 rounded-full bg-primary text-primary-foreground px-4 py-2 text-sm font-semibold shadow-warm"
+        >
+          <Plus className="h-4 w-4" /> Create a gig
+        </Link>
+        <Link
+          to="/profile/edit"
+          className="inline-flex items-center gap-1 rounded-full border border-border bg-card px-4 py-2 text-sm font-semibold hover:border-primary/40"
+        >
+          Edit profile
+        </Link>
+        <Link
+          to="/jobs"
+          className="inline-flex items-center gap-1 rounded-full border border-border bg-card px-4 py-2 text-sm font-semibold hover:border-primary/40"
+        >
+          Find jobs to apply
+        </Link>
+      </div>
       <div className="mt-6 grid gap-3 sm:grid-cols-3">
         <Stat
           icon={IndianRupee}
