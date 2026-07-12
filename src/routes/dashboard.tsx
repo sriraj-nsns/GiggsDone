@@ -1,10 +1,10 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { IndianRupee, Repeat, Star, TrendingUp, Users, Plus, Briefcase, HandCoins } from "lucide-react";
+import { IndianRupee, Repeat, Star, TrendingUp, Users, Plus, Briefcase, HandCoins, Check, Loader2, Wallet } from "lucide-react";
 import { SiteHeader } from "@/components/site/SiteHeader";
 import { SiteFooter } from "@/components/site/SiteFooter";
 import { getSession, updateSession, onAuthChange, signOut, type Role, type Session } from "@/lib/session";
-import { fetchJobs, type Job } from "@/lib/gigs-data";
+import { fetchJobs, fetchOrdersWithContext, setOrderStatus, type Job, type OrderWithContext, type OrderStatus } from "@/lib/gigs-data";
 
 export const Route = createFileRoute("/dashboard")({
   head: () => ({ meta: [{ title: "Dashboard — GiggsDone" }, { name: "robots", content: "noindex" }] }),
@@ -15,18 +15,25 @@ function Dashboard() {
   const navigate = useNavigate();
   const [session, setSession] = useState<Session | null>(null);
   const [myJobs, setMyJobs] = useState<Job[]>([]);
+  const [myOrders, setMyOrders] = useState<OrderWithContext[]>([]);
   const [loading, setLoading] = useState(true);
+
+  const reload = async () => {
+    const s = await getSession();
+    if (!s) return;
+    const [jobs, orders] = await Promise.all([fetchJobs(), fetchOrdersWithContext()]);
+    setMyJobs(jobs.filter((j) => j.posterId === s.userId));
+    setMyOrders(orders);
+  };
 
   useEffect(() => {
     let active = true;
     getSession().then(async (s) => {
       if (!s) { navigate({ to: "/auth" }); return; }
       if (active) setSession(s);
-      const off = onAuthChange((sess) => { if (active && sess) setSession(sess); });
-      // Show jobs the user posted.
-      const jobs = await fetchJobs();
-      const mine = jobs.filter(() => true); // fetchJobs returns all; filter by poster when available
-      if (active) { setMyJobs(mine); setLoading(false); }
+      const off = onAuthChange((sess) => { if (active && sess) { setSession(sess); reload(); } });
+      await reload();
+      if (active) setLoading(false);
       return off;
     });
     return () => { active = false; };
@@ -64,6 +71,11 @@ function Dashboard() {
           </div>
         )}
 
+        <div className="mt-8">
+          <h2 className="font-display font-bold text-lg">Your orders & escrow</h2>
+          <OrdersPanel orders={myOrders} onChanged={reload} />
+        </div>
+
         {session.role === "seller" ? <SellerDash /> : <HirerDash myJobs={myJobs} loading={loading} onSignOut={doSignOut} />}
       </main>
       <SiteFooter />
@@ -71,23 +83,110 @@ function Dashboard() {
   );
 }
 
-function Stat({ icon: Icon, label, value }: { icon: React.ComponentType<{ className?: string }>; label: string; value: string }) {
+function OrdersPanel({ orders, onChanged }: { orders: OrderWithContext[]; onChanged: () => void }) {
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  const act = async (id: string, status: OrderStatus) => {
+    setBusyId(id);
+    try {
+      const { error } = await setOrderStatus(id, status);
+      if (error) throw error;
+      onChanged();
+    } catch (e: any) {
+      alert(e?.message ?? "Action failed.");
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  if (orders.length === 0) {
+    return <div className="mt-3 rounded-2xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">No orders yet. Hire a seller or buy a gig to see escrow here.</div>;
+  }
+
   return (
-    <div className="rounded-2xl border border-border bg-card p-5">
-      <div className="flex items-center gap-2 text-xs text-muted-foreground font-semibold">
-        <Icon className="h-4 w-4" /> {label}
-      </div>
-      <div className="mt-2 font-display font-extrabold text-2xl">{value}</div>
+    <div className="mt-3 space-y-3">
+      {orders.map((o) => (
+        <div key={o.id} className="rounded-2xl border border-border bg-card p-5 grid gap-3 md:grid-cols-[1fr_auto] items-center">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-semibold">{o.title}</span>
+              <span className="rounded-full bg-secondary px-2 py-0.5 text-xs font-semibold text-muted-foreground">{o.role === "buyer" ? "You bought" : "You sold"}</span>
+              <StatusBadge status={o.status} />
+            </div>
+            <div className="text-sm text-muted-foreground mt-1">with {o.otherName} · {o.createdAt}</div>
+            <div className="font-display font-extrabold text-lg inline-flex items-center mt-1"><IndianRupee className="h-4 w-4" />{o.amount.toLocaleString("en-IN")}</div>
+          </div>
+          <div className="flex flex-wrap gap-2 justify-end">
+            {o.role === "buyer" && o.status === "pending" && (
+              <button disabled={busyId === o.id} onClick={() => act(o.id, "funded")} className="rounded-full bg-primary text-primary-foreground px-4 py-2 text-sm font-semibold disabled:opacity-60 inline-flex items-center gap-1">
+                {busyId === o.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Wallet className="h-4 w-4" />} Fund escrow
+              </button>
+            )}
+            {o.status === "funded" && (
+              <button disabled={busyId === o.id} onClick={() => act(o.id, "completed")} className="rounded-full bg-trust text-white px-4 py-2 text-sm font-semibold disabled:opacity-60 inline-flex items-center gap-1">
+                {busyId === o.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />} {o.role === "buyer" ? "Mark complete & release" : "Mark complete"}
+              </button>
+            )}
+            {o.status === "pending" && o.role === "seller" && (
+              <span className="rounded-full border border-border px-4 py-2 text-sm text-muted-foreground">Awaiting payment</span>
+            )}
+            {(o.status === "pending" || o.status === "funded") && (
+              <button disabled={busyId === o.id} onClick={() => act(o.id, "cancelled")} className="rounded-full border border-border px-4 py-2 text-sm font-semibold text-muted-foreground disabled:opacity-60">Cancel</button>
+            )}
+          </div>
+        </div>
+      ))}
     </div>
   );
 }
 
+function StatusBadge({ status }: { status: OrderStatus }) {
+  const map: Record<OrderStatus, string> = {
+    pending: "bg-amber-100 text-amber-700",
+    funded: "bg-blue-100 text-blue-700",
+    completed: "bg-emerald-100 text-emerald-700",
+    cancelled: "bg-gray-200 text-gray-600",
+  };
+  return <span className={`rounded-full px-2 py-0.5 text-xs font-semibold capitalize ${map[status]}`}>{status}</span>;
+}
+
 function SellerDash() {
+  const [orders, setOrders] = useState<OrderWithContext[]>([]);
+  const [earnings, setEarnings] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    fetchOrdersWithContext().then((o) => {
+      if (!active) return;
+      setOrders(o);
+      setEarnings(o.filter((x) => x.role === "seller" && (x.status === "funded" || x.status === "completed")).reduce((s, x) => s + x.amount, 0));
+    });
+    return () => { active = false; };
+  }, []);
+
+  const incoming = orders.filter((o) => o.role === "seller" && o.status !== "cancelled");
+
   return (
     <>
-      <div className="mt-6 rounded-3xl border border-border bg-card p-8 text-center">
-        <h2 className="font-display text-xl font-bold">Seller tools coming soon</h2>
-        <p className="text-sm text-muted-foreground mt-2">Set up your seller profile and post gigs to start getting hired. (DB schema + auth are live; gig creation UI is the next step.)</p>
+      <div className="mt-6 grid gap-3 sm:grid-cols-3">
+        <Stat icon={IndianRupee} label="Earnings (held+released)" value={incoming.length ? `₹${earnings.toLocaleString("en-IN")}` : "₹0"} />
+        <Stat icon={Briefcase} label="Active orders" value={String(incoming.length)} />
+        <Stat icon={Star} label="Rating" value="New" />
+      </div>
+      <div className="mt-8 rounded-3xl border border-border bg-card p-6">
+        <h2 className="font-display font-bold text-lg">Incoming orders</h2>
+        {incoming.length === 0 ? (
+          <p className="mt-3 text-sm text-muted-foreground">No orders yet. Apply to jobs or wait for buyers to hire your gigs. You'll be notified here and by bell.</p>
+        ) : (
+          <ul className="mt-3 space-y-2 text-sm text-muted-foreground">
+            {incoming.map((o) => (
+              <li key={o.id} className="rounded-2xl border border-border p-4 flex items-center justify-between">
+                <span><b className="text-foreground">{o.title}</b> from {o.otherName} · <IndianRupee className="inline h-3 w-3" />{o.amount.toLocaleString("en-IN")}</span>
+                <StatusBadge status={o.status} />
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
     </>
   );
@@ -131,5 +230,16 @@ function HirerDash({ myJobs, loading, onSignOut }: { myJobs: Job[]; loading: boo
         </section>
       </div>
     </>
+  );
+}
+
+function Stat({ icon: Icon, label, value }: { icon: React.ComponentType<{ className?: string }>; label: string; value: string }) {
+  return (
+    <div className="rounded-2xl border border-border bg-card p-5">
+      <div className="flex items-center gap-2 text-xs text-muted-foreground font-semibold">
+        <Icon className="h-4 w-4" /> {label}
+      </div>
+      <div className="mt-2 font-display font-extrabold text-2xl">{value}</div>
+    </div>
   );
 }

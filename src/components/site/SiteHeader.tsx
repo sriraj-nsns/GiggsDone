@@ -2,6 +2,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { Menu, MessageCircle, LayoutDashboard, LogOut, User } from "lucide-react";
 import { useEffect, useState } from "react";
 import { signOut, getSession, onAuthChange, type Session } from "@/lib/session";
+import { NotificationsBell } from "@/components/site/NotificationsBell";
 
 export function SiteHeader() {
   const [session, setSessionState] = useState<Session | null>(null);
@@ -37,6 +38,7 @@ export function SiteHeader() {
         <div className="ml-auto flex items-center gap-2">
           {session ? (
             <>
+              <NotificationsBell />
               <Link to="/messages" className="hidden sm:inline-flex h-9 w-9 items-center justify-center rounded-full hover:bg-muted" aria-label="Messages">
                 <MessageCircle className="h-4 w-4" />
               </Link>

@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Briefcase, HandCoins, Laptop, MapPin, Navigation, Wrench } from "lucide-react";
 import { SiteHeader } from "@/components/site/SiteHeader";
 import { getSession, updateSession, type Role, type WorkType } from "@/lib/session";
+import { ensureSellerProfile } from "@/lib/gigs-data";
 
 export const Route = createFileRoute("/onboarding")({
   head: () => ({ meta: [{ title: "Get set up — GiggsDone" }, { name: "robots", content: "noindex" }] }),
@@ -25,6 +26,7 @@ function Onboarding() {
 
   const finish = async () => {
     await updateSession({ role, workType, city });
+    if (role === "seller") await ensureSellerProfile();
     navigate({ to: role === "seller" ? "/dashboard" : "/sellers" });
   };
 

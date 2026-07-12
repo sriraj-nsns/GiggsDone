@@ -79,8 +79,26 @@ export type Job = {
   budgetMin: number;
   budgetMax: number;
   postedBy: string;
+  posterId: string;
   postedAt: string;
   applicants: { sellerId: string; quote: number; note: string }[];
+};
+
+export type OrderStatus = "pending" | "funded" | "completed" | "cancelled";
+
+export type OrderWithContext = {
+  id: string;
+  jobId: string | null;
+  gigId: string | null;
+  buyerId: string;
+  sellerId: string;
+  amount: number;
+  status: OrderStatus;
+  createdAt: string;
+  // context (enriched client-side)
+  title: string;
+  otherName: string;
+  role: "buyer" | "seller";
 };
 
 // ---------------------------------------------------------------------------
@@ -128,6 +146,7 @@ export async function fetchJobs(): Promise<Job[]> {
     budgetMin: j.budget_min,
     budgetMax: j.budget_max,
     postedBy: j.profiles?.name ?? "Someone",
+    posterId: j.poster_id ?? "",
     postedAt: timeAgo(j.created_at),
     applicants: (j.job_applicants ?? []).map((a: any) => ({
       sellerId: a.seller_id, quote: a.quote, note: a.note ?? "",
@@ -142,7 +161,7 @@ let sellerCache: Seller[] = [];
 export async function fetchSellers(): Promise<Seller[]> {
   const { data: sellers } = await supabase
     .from("sellers")
-    .select("*, gigs(id, title, category, work_type, cover, tags, gig_packages(*), gig_addons(*))")
+    .select("*, profiles(name, city, avatar_url), gigs(id, title, category, work_type, cover, tags, gig_packages(*), gig_addons(*))")
     .order("rating", { ascending: false });
   if (!sellers) return [];
   const mapped = (sellers as any[]).map((r) => {
@@ -159,7 +178,7 @@ export async function fetchSellers(): Promise<Seller[]> {
       })),
       addOns: (g.gig_addons ?? []).map((a: any) => ({ label: a.label, price: a.price })),
     }));
-    return sellerFromRow(r, gigs);
+    return sellerFromRow({ ...r, name: r.profiles?.name, city: r.profiles?.city }, gigs);
   });
   sellerCache = mapped;
   return mapped;
@@ -226,10 +245,28 @@ export async function createJob(input: {
   });
 }
 
+// Ensure the current user also has a `sellers` row. Signup only creates a
+// `profiles` row; a user who acts as a seller needs a `sellers` row too
+// (applications/orders reference sellers.id). The sellers table has NO name/
+// city column (those live on profiles), so we only set the id + defaults.
+export async function ensureSellerProfile() {
+  const { data: session } = await supabase.auth.getSession();
+  const userId = session.session?.user.id;
+  if (!userId) return;
+  const { data: existing } = await supabase
+    .from("sellers")
+    .select("id")
+    .eq("id", userId)
+    .maybeSingle();
+  if (existing) return;
+  await supabase.from("sellers").insert({ id: userId });
+}
+
 export async function applyToJob(jobId: string, quote: number, note: string) {
   const { data: session } = await supabase.auth.getSession();
   const userId = session.session?.user.id;
   if (!userId) throw new Error("You must be signed in to apply.");
+  await ensureSellerProfile();
   return supabase.from("job_applicants").upsert(
     { job_id: jobId, seller_id: userId, quote, note },
     { onConflict: "job_id,seller_id" },
@@ -253,6 +290,104 @@ export async function sendMessage(input: {
     body: input.body,
   });
 }
+
+// ---------------------------------------------------------------------------
+// HIRE / AWARD FLOW (job board)
+// Hirer awards a seller who applied to their job -> creates an escrow order
+// and notifies the seller. The DB trigger does the notification insert.
+// ---------------------------------------------------------------------------
+export async function awardJob(jobId: string, sellerId: string, amount: number) {
+  const { data: session } = await supabase.auth.getSession();
+  const userId = session.session?.user.id;
+  if (!userId) throw new Error("You must be signed in.");
+  // Make sure the seller being hired actually has a sellers row.
+  const { data: exists } = await supabase.from("sellers").select("id").eq("id", sellerId).maybeSingle();
+  if (!exists) throw new Error("That applicant isn't set up as a seller yet. Ask them to finish onboarding.");
+  return supabase.from("orders").insert({
+    job_id: jobId,
+    gig_id: null,
+    buyer_id: userId,
+    seller_id: sellerId,
+    amount,
+    status: "pending",
+  });
+}
+
+// ---------------------------------------------------------------------------
+// GIG PURCHASE FLOW (gig page)
+// Buyer pays for a gig package -> creates an escrow order (pending), then the
+// buyer funds it (funded). The payment step is currently a simulated UPI flow
+// (see gigs.$id.tsx); swap in Razorpay/Stripe later without touching this row.
+// ---------------------------------------------------------------------------
+export async function createGigOrder(gigId: string, sellerId: string, amount: number) {
+  const { data: session } = await supabase.auth.getSession();
+  const userId = session.session?.user.id;
+  if (!userId) throw new Error("You must be signed in.");
+  return supabase.from("orders").insert({
+    job_id: null,
+    gig_id: gigId,
+    buyer_id: userId,
+    seller_id: sellerId,
+    amount,
+    status: "pending",
+  });
+}
+
+export async function setOrderStatus(orderId: string, status: OrderStatus) {
+  const { data: session } = await supabase.auth.getSession();
+  const userId = session.session?.user.id;
+  if (!userId) throw new Error("You must be signed in.");
+  return supabase.from("orders").update({ status }).eq("id", orderId);
+}
+
+// Fetch the current user's orders (as buyer or seller) and enrich with context.
+export async function fetchOrdersWithContext(): Promise<OrderWithContext[]> {
+  const { data: session } = await supabase.auth.getSession();
+  const userId = session.session?.user.id;
+  if (!userId) return [];
+  const { data: rows } = await supabase
+    .from("orders")
+    .select("*")
+    .or(`buyer_id.eq.${userId},seller_id.eq.${userId}`)
+    .order("created_at", { ascending: false });
+  if (!rows) return [];
+
+  const sellerIds = (rows as any[]).map((r) => r.seller_id);
+  const buyerIds = (rows as any[]).map((r) => r.buyer_id);
+  const gigIds = (rows as any[]).filter((r) => r.gig_id).map((r) => r.gig_id);
+  const jobIds = (rows as any[]).filter((r) => r.job_id).map((r) => r.job_id);
+
+  const [sellers, buyers, gigs, jobs] = await Promise.all([
+    sellerIds.length ? supabase.from("sellers").select("id, profiles(name)").in("id", sellerIds) : Promise.resolve({ data: [] as any[] }),
+    buyerIds.length ? supabase.from("profiles").select("id, name").in("id", buyerIds) : Promise.resolve({ data: [] as any[] }),
+    gigIds.length ? supabase.from("gigs").select("id, title").in("id", gigIds) : Promise.resolve({ data: [] as any[] }),
+    jobIds.length ? supabase.from("jobs").select("id, title").in("id", jobIds) : Promise.resolve({ data: [] as any[] }),
+  ]);
+  const sellerName = new Map((sellers.data as any[]).map((s) => [s.id, s.profiles?.name ?? "Seller"]));
+  const buyerName = new Map((buyers.data as any[]).map((b) => [b.id, b.name]));
+  const gigTitle = new Map((gigs.data as any[]).map((g) => [g.id, g.title]));
+  const jobTitle = new Map((jobs.data as any[]).map((j) => [j.id, j.title]));
+
+  return (rows as any[]).map((r) => {
+    const isBuyer = r.buyer_id === userId;
+    const title = (r.gig_id ? gigTitle.get(r.gig_id) : jobTitle.get(r.job_id)) ?? "Order";
+    const otherName = isBuyer ? (sellerName.get(r.seller_id) ?? "Seller") : (buyerName.get(r.buyer_id) ?? "Buyer");
+    return {
+      id: r.id,
+      jobId: r.job_id,
+      gigId: r.gig_id,
+      buyerId: r.buyer_id,
+      sellerId: r.seller_id,
+      amount: r.amount,
+      status: r.status as OrderStatus,
+      createdAt: timeAgo(r.created_at),
+      title,
+      otherName,
+      role: isBuyer ? "buyer" : "seller",
+    };
+  });
+}
+
 
 // ---------------------------------------------------------------------------
 // util
