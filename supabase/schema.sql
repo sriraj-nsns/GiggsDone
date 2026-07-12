@@ -238,14 +238,20 @@ language plpgsql
 security definer set search_path = public
 as $$
 begin
-  insert into public.profiles (id, name, email, role, city, work_type)
+  insert into public.profiles (id, name, email, role, city, work_type, avatar_url)
   values (
     new.id,
-    coalesce(new.raw_user_meta_data->>'name', split_part(new.email, '@', 1), 'You'),
+    coalesce(
+      new.raw_user_meta_data->>'name',
+      new.raw_user_meta_data->>'full_name',
+      split_part(new.email, '@', 1),
+      'You'
+    ),
     new.email,
     coalesce(new.raw_user_meta_data->>'role', 'hirer'),
     coalesce(new.raw_user_meta_data->>'city', 'Bengaluru'),
-    coalesce(new.raw_user_meta_data->>'work_type', 'physical')
+    coalesce(new.raw_user_meta_data->>'work_type', 'physical'),
+    coalesce(new.raw_user_meta_data->>'avatar_url', new.raw_user_meta_data->>'picture')
   )
   on conflict (id) do nothing;
   return new;

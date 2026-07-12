@@ -129,6 +129,25 @@ export async function signIn(email: string, password: string) {
   return data;
 }
 
+// OAuth sign-in / sign-up (Google, Apple). Supabase handles both signup and
+// login through the same call: first-time users get an auth.users row (and our
+// handle_new_user trigger creates their profile), returning users just sign in.
+// After the provider redirects back to /auth/callback we finish the session.
+export type OAuthProvider = "google" | "apple";
+
+export async function signInWithOAuth(provider: OAuthProvider, role: Role = "hirer") {
+  if (typeof window === "undefined") return;
+  const redirectTo = `${window.location.origin}/auth/callback?role=${role}`;
+  const { error } = await supabase.auth.signInWithOAuth({
+    provider,
+    options: {
+      redirectTo,
+      queryParams: { prompt: "select_account" },
+    },
+  });
+  if (error) throw error;
+}
+
 export async function signOut() {
   await supabase.auth.signOut();
   cache = null;

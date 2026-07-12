@@ -18,10 +18,13 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as SellersIndexRouteImport } from './routes/sellers.index'
 import { Route as JobsIndexRouteImport } from './routes/jobs.index'
 import { Route as SellersIdRouteImport } from './routes/sellers.$id'
+import { Route as ProfileEditRouteImport } from './routes/profile.edit'
 import { Route as JobsNewRouteImport } from './routes/jobs.new'
 import { Route as JobsIdRouteImport } from './routes/jobs.$id'
+import { Route as GigsNewRouteImport } from './routes/gigs.new'
 import { Route as GigsIdRouteImport } from './routes/gigs.$id'
 import { Route as CategoriesSlugRouteImport } from './routes/categories.$slug'
+import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
 
 const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
   id: '/sitemap.xml',
@@ -68,6 +71,11 @@ const SellersIdRoute = SellersIdRouteImport.update({
   path: '/sellers/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ProfileEditRoute = ProfileEditRouteImport.update({
+  id: '/profile/edit',
+  path: '/profile/edit',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const JobsNewRoute = JobsNewRouteImport.update({
   id: '/jobs/new',
   path: '/jobs/new',
@@ -76,6 +84,11 @@ const JobsNewRoute = JobsNewRouteImport.update({
 const JobsIdRoute = JobsIdRouteImport.update({
   id: '/jobs/$id',
   path: '/jobs/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GigsNewRoute = GigsNewRouteImport.update({
+  id: '/gigs/new',
+  path: '/gigs/new',
   getParentRoute: () => rootRouteImport,
 } as any)
 const GigsIdRoute = GigsIdRouteImport.update({
@@ -88,33 +101,44 @@ const CategoriesSlugRoute = CategoriesSlugRouteImport.update({
   path: '/categories/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthCallbackRoute = AuthCallbackRouteImport.update({
+  id: '/callback',
+  path: '/callback',
+  getParentRoute: () => AuthRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/auth': typeof AuthRoute
+  '/auth': typeof AuthRouteWithChildren
   '/dashboard': typeof DashboardRoute
   '/messages': typeof MessagesRoute
   '/onboarding': typeof OnboardingRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/auth/callback': typeof AuthCallbackRoute
   '/categories/$slug': typeof CategoriesSlugRoute
   '/gigs/$id': typeof GigsIdRoute
+  '/gigs/new': typeof GigsNewRoute
   '/jobs/$id': typeof JobsIdRoute
   '/jobs/new': typeof JobsNewRoute
+  '/profile/edit': typeof ProfileEditRoute
   '/sellers/$id': typeof SellersIdRoute
   '/jobs/': typeof JobsIndexRoute
   '/sellers/': typeof SellersIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/auth': typeof AuthRoute
+  '/auth': typeof AuthRouteWithChildren
   '/dashboard': typeof DashboardRoute
   '/messages': typeof MessagesRoute
   '/onboarding': typeof OnboardingRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/auth/callback': typeof AuthCallbackRoute
   '/categories/$slug': typeof CategoriesSlugRoute
   '/gigs/$id': typeof GigsIdRoute
+  '/gigs/new': typeof GigsNewRoute
   '/jobs/$id': typeof JobsIdRoute
   '/jobs/new': typeof JobsNewRoute
+  '/profile/edit': typeof ProfileEditRoute
   '/sellers/$id': typeof SellersIdRoute
   '/jobs': typeof JobsIndexRoute
   '/sellers': typeof SellersIndexRoute
@@ -122,15 +146,18 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/auth': typeof AuthRoute
+  '/auth': typeof AuthRouteWithChildren
   '/dashboard': typeof DashboardRoute
   '/messages': typeof MessagesRoute
   '/onboarding': typeof OnboardingRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/auth/callback': typeof AuthCallbackRoute
   '/categories/$slug': typeof CategoriesSlugRoute
   '/gigs/$id': typeof GigsIdRoute
+  '/gigs/new': typeof GigsNewRoute
   '/jobs/$id': typeof JobsIdRoute
   '/jobs/new': typeof JobsNewRoute
+  '/profile/edit': typeof ProfileEditRoute
   '/sellers/$id': typeof SellersIdRoute
   '/jobs/': typeof JobsIndexRoute
   '/sellers/': typeof SellersIndexRoute
@@ -144,10 +171,13 @@ export interface FileRouteTypes {
     | '/messages'
     | '/onboarding'
     | '/sitemap.xml'
+    | '/auth/callback'
     | '/categories/$slug'
     | '/gigs/$id'
+    | '/gigs/new'
     | '/jobs/$id'
     | '/jobs/new'
+    | '/profile/edit'
     | '/sellers/$id'
     | '/jobs/'
     | '/sellers/'
@@ -159,10 +189,13 @@ export interface FileRouteTypes {
     | '/messages'
     | '/onboarding'
     | '/sitemap.xml'
+    | '/auth/callback'
     | '/categories/$slug'
     | '/gigs/$id'
+    | '/gigs/new'
     | '/jobs/$id'
     | '/jobs/new'
+    | '/profile/edit'
     | '/sellers/$id'
     | '/jobs'
     | '/sellers'
@@ -174,10 +207,13 @@ export interface FileRouteTypes {
     | '/messages'
     | '/onboarding'
     | '/sitemap.xml'
+    | '/auth/callback'
     | '/categories/$slug'
     | '/gigs/$id'
+    | '/gigs/new'
     | '/jobs/$id'
     | '/jobs/new'
+    | '/profile/edit'
     | '/sellers/$id'
     | '/jobs/'
     | '/sellers/'
@@ -185,15 +221,17 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  AuthRoute: typeof AuthRoute
+  AuthRoute: typeof AuthRouteWithChildren
   DashboardRoute: typeof DashboardRoute
   MessagesRoute: typeof MessagesRoute
   OnboardingRoute: typeof OnboardingRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   CategoriesSlugRoute: typeof CategoriesSlugRoute
   GigsIdRoute: typeof GigsIdRoute
+  GigsNewRoute: typeof GigsNewRoute
   JobsIdRoute: typeof JobsIdRoute
   JobsNewRoute: typeof JobsNewRoute
+  ProfileEditRoute: typeof ProfileEditRoute
   SellersIdRoute: typeof SellersIdRoute
   JobsIndexRoute: typeof JobsIndexRoute
   SellersIndexRoute: typeof SellersIndexRoute
@@ -264,6 +302,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SellersIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/profile/edit': {
+      id: '/profile/edit'
+      path: '/profile/edit'
+      fullPath: '/profile/edit'
+      preLoaderRoute: typeof ProfileEditRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/jobs/new': {
       id: '/jobs/new'
       path: '/jobs/new'
@@ -276,6 +321,13 @@ declare module '@tanstack/react-router' {
       path: '/jobs/$id'
       fullPath: '/jobs/$id'
       preLoaderRoute: typeof JobsIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/gigs/new': {
+      id: '/gigs/new'
+      path: '/gigs/new'
+      fullPath: '/gigs/new'
+      preLoaderRoute: typeof GigsNewRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/gigs/$id': {
@@ -292,20 +344,39 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CategoriesSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/auth/callback': {
+      id: '/auth/callback'
+      path: '/callback'
+      fullPath: '/auth/callback'
+      preLoaderRoute: typeof AuthCallbackRouteImport
+      parentRoute: typeof AuthRoute
+    }
   }
 }
 
+interface AuthRouteChildren {
+  AuthCallbackRoute: typeof AuthCallbackRoute
+}
+
+const AuthRouteChildren: AuthRouteChildren = {
+  AuthCallbackRoute: AuthCallbackRoute,
+}
+
+const AuthRouteWithChildren = AuthRoute._addFileChildren(AuthRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  AuthRoute: AuthRoute,
+  AuthRoute: AuthRouteWithChildren,
   DashboardRoute: DashboardRoute,
   MessagesRoute: MessagesRoute,
   OnboardingRoute: OnboardingRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   CategoriesSlugRoute: CategoriesSlugRoute,
   GigsIdRoute: GigsIdRoute,
+  GigsNewRoute: GigsNewRoute,
   JobsIdRoute: JobsIdRoute,
   JobsNewRoute: JobsNewRoute,
+  ProfileEditRoute: ProfileEditRoute,
   SellersIdRoute: SellersIdRoute,
   JobsIndexRoute: JobsIndexRoute,
   SellersIndexRoute: SellersIndexRoute,
