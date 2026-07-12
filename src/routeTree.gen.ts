@@ -24,6 +24,7 @@ import { Route as JobsIdRouteImport } from './routes/jobs.$id'
 import { Route as GigsNewRouteImport } from './routes/gigs.new'
 import { Route as GigsIdRouteImport } from './routes/gigs.$id'
 import { Route as CategoriesSlugRouteImport } from './routes/categories.$slug'
+import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
 
 const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
   id: '/sitemap.xml',
@@ -100,14 +101,20 @@ const CategoriesSlugRoute = CategoriesSlugRouteImport.update({
   path: '/categories/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthCallbackRoute = AuthCallbackRouteImport.update({
+  id: '/callback',
+  path: '/callback',
+  getParentRoute: () => AuthRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/auth': typeof AuthRoute
+  '/auth': typeof AuthRouteWithChildren
   '/dashboard': typeof DashboardRoute
   '/messages': typeof MessagesRoute
   '/onboarding': typeof OnboardingRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/auth/callback': typeof AuthCallbackRoute
   '/categories/$slug': typeof CategoriesSlugRoute
   '/gigs/$id': typeof GigsIdRoute
   '/gigs/new': typeof GigsNewRoute
@@ -120,11 +127,12 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/auth': typeof AuthRoute
+  '/auth': typeof AuthRouteWithChildren
   '/dashboard': typeof DashboardRoute
   '/messages': typeof MessagesRoute
   '/onboarding': typeof OnboardingRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/auth/callback': typeof AuthCallbackRoute
   '/categories/$slug': typeof CategoriesSlugRoute
   '/gigs/$id': typeof GigsIdRoute
   '/gigs/new': typeof GigsNewRoute
@@ -138,11 +146,12 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/auth': typeof AuthRoute
+  '/auth': typeof AuthRouteWithChildren
   '/dashboard': typeof DashboardRoute
   '/messages': typeof MessagesRoute
   '/onboarding': typeof OnboardingRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/auth/callback': typeof AuthCallbackRoute
   '/categories/$slug': typeof CategoriesSlugRoute
   '/gigs/$id': typeof GigsIdRoute
   '/gigs/new': typeof GigsNewRoute
@@ -162,6 +171,7 @@ export interface FileRouteTypes {
     | '/messages'
     | '/onboarding'
     | '/sitemap.xml'
+    | '/auth/callback'
     | '/categories/$slug'
     | '/gigs/$id'
     | '/gigs/new'
@@ -179,6 +189,7 @@ export interface FileRouteTypes {
     | '/messages'
     | '/onboarding'
     | '/sitemap.xml'
+    | '/auth/callback'
     | '/categories/$slug'
     | '/gigs/$id'
     | '/gigs/new'
@@ -196,6 +207,7 @@ export interface FileRouteTypes {
     | '/messages'
     | '/onboarding'
     | '/sitemap.xml'
+    | '/auth/callback'
     | '/categories/$slug'
     | '/gigs/$id'
     | '/gigs/new'
@@ -209,7 +221,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  AuthRoute: typeof AuthRoute
+  AuthRoute: typeof AuthRouteWithChildren
   DashboardRoute: typeof DashboardRoute
   MessagesRoute: typeof MessagesRoute
   OnboardingRoute: typeof OnboardingRoute
@@ -332,12 +344,29 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CategoriesSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/auth/callback': {
+      id: '/auth/callback'
+      path: '/callback'
+      fullPath: '/auth/callback'
+      preLoaderRoute: typeof AuthCallbackRouteImport
+      parentRoute: typeof AuthRoute
+    }
   }
 }
 
+interface AuthRouteChildren {
+  AuthCallbackRoute: typeof AuthCallbackRoute
+}
+
+const AuthRouteChildren: AuthRouteChildren = {
+  AuthCallbackRoute: AuthCallbackRoute,
+}
+
+const AuthRouteWithChildren = AuthRoute._addFileChildren(AuthRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  AuthRoute: AuthRoute,
+  AuthRoute: AuthRouteWithChildren,
   DashboardRoute: DashboardRoute,
   MessagesRoute: MessagesRoute,
   OnboardingRoute: OnboardingRoute,
